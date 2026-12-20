@@ -456,6 +456,16 @@ pub(super) const KEYS: &[Key] = &[
         "Seconds the microphone stays open after a dictation with Labs › Keep mic open after dictating on: 30 s, 1, 3, 5, or 30 minutes",
     ),
     key(
+        "labs.long_dictation",
+        Kind::Bool,
+        "Labs: raise the default 30-minute ceiling on one continuous dictation capture to labs.long_dictation_minutes",
+    ),
+    key(
+        "labs.long_dictation_minutes",
+        Kind::NumberChoice(&["60", "90", "120"]),
+        "Maximum continuous dictation length in minutes with Labs › Longer dictations on: 60, 90, or 120 minutes",
+    ),
+    key(
         "labs.keep_bluetooth_mic_warm",
         Kind::Bool,
         "Labs: keep a Bluetooth headset's microphone open between dictations so recording starts right away without Bluetooth profile switching; headset audio quality stays active while open (macOS)",

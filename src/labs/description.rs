@@ -398,6 +398,9 @@ impl Feature {
                 "Read text from the focused window screenshot with local OCR and add it as dictation context. On Linux this works on X11, Sway 1.12+ or compatible wlroots, and KDE; GNOME, Hyprland, Niri, and unknown desktops are unsupported. On macOS, this requires Screen Recording permission"
             }
             Self::KeyboardShortcuts => "List available shortcuts. Requires New settings window.",
+            Self::LongDictation => {
+                "Raise the default 30-minute ceiling on one continuous dictation capture to 60, 90, or 120 minutes (labs.long_dictation_minutes). Audio stays in memory at 16 kHz until the dictation finishes (~230 MB at 60 min, ~345 MB at 90 min, ~460 MB at 120 min). Off, captures auto-finish at 30 minutes as before"
+            }
         }
     }
 }

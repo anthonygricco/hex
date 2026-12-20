@@ -164,6 +164,12 @@ pub struct LabsSettings {
     /// default.
     #[serde(deserialize_with = "deserialize_keep_microphone_open_seconds")]
     pub keep_microphone_open_seconds: u32,
+    /// Raise the default 30-minute ceiling on one continuous dictation capture
+    /// to `long_dictation_minutes` (Labs › Longer dictations).
+    pub long_dictation: bool,
+    /// One of [`LONG_DICTATION_MINUTES`]; another value loads the default.
+    #[serde(deserialize_with = "deserialize_long_dictation_minutes")]
+    pub long_dictation_minutes: u32,
     /// Keep a Bluetooth dictation microphone open between dictations on macOS
     /// instead of closing it on media playback or after the 20 s burst window;
     /// headset audio stays in call quality while the microphone is open.
@@ -647,6 +653,9 @@ pub const HUD_BOTTOM_GAP_MAX: u16 = 400;
 /// 30 s, 1, 3, 5, and 30 minutes.
 pub const KEEP_MICROPHONE_OPEN_SECONDS: [u32; 5] = [30, 60, 180, 300, 1_800];
 
+/// The ceilings Labs › Longer dictations offers, in minutes: 60, 90, and 120.
+pub const LONG_DICTATION_MINUTES: [u32; 3] = [60, 90, 120];
+
 /// The retired Yearly stats lab merged into Dictation stats: its daily
 /// rollup and year heatmap are part of the one lab now.
 pub(super) const YEARLY_STATS_MERGE_MIGRATION: &str = "yearly-stats-merge";
@@ -683,6 +692,9 @@ impl LabsSettings {
     /// The default [`KEEP_MICROPHONE_OPEN_SECONDS`] choice.
     pub const DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS: u32 = 60;
 
+    /// The default [`LONG_DICTATION_MINUTES`] choice.
+    pub const DEFAULT_LONG_DICTATION_MINUTES: u32 = 60;
+
     /// How long a capture's microphone keeps open once it ends, while Labs ›
     /// Keep mic open after dictating is on. `None` turns it off, and
     /// a choice outside [`KEEP_MICROPHONE_OPEN_SECONDS`] (a hand-edited file)
@@ -691,6 +703,36 @@ impl LabsSettings {
         let seconds = self.keep_microphone_open_seconds;
         (self.keep_microphone_open && KEEP_MICROPHONE_OPEN_SECONDS.contains(&seconds))
             .then(|| std::time::Duration::from_secs(u64::from(seconds)))
+    }
+
+    /// The raised continuous dictation ceiling while Labs › Longer dictations
+    /// is on. `None` keeps the default 30-minute ceiling, and a choice outside
+    /// [`LONG_DICTATION_MINUTES`] (a hand-edited file) also falls back to the
+    /// default rather than guessing.
+    pub fn long_dictation_limit(&self) -> Option<std::time::Duration> {
+        let minutes = self.long_dictation_minutes;
+        (self.long_dictation && LONG_DICTATION_MINUTES.contains(&minutes))
+            .then(|| std::time::Duration::from_secs(u64::from(minutes) * 60))
+    }
+}
+
+/// A saved `long_dictation_minutes` must name one of
+/// [`LONG_DICTATION_MINUTES`]; another value fails to load, so the field
+/// returns to its default with the usual launch note.
+fn deserialize_long_dictation_minutes<'de, D>(deserializer: D) -> Result<u32, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let minutes = u32::deserialize(deserializer)?;
+    if LONG_DICTATION_MINUTES.contains(&minutes) {
+        Ok(minutes)
+    } else {
+        Err(serde::de::Error::custom(format!(
+            "expected one of {}",
+            LONG_DICTATION_MINUTES
+                .map(|minutes| minutes.to_string())
+                .join(", ")
+        )))
     }
 }
 
@@ -759,6 +801,8 @@ impl Default for LabsSettings {
             unload_idle_minutes: 15,
             keep_microphone_open: false,
             keep_microphone_open_seconds: Self::DEFAULT_KEEP_MICROPHONE_OPEN_SECONDS,
+            long_dictation: false,
+            long_dictation_minutes: Self::DEFAULT_LONG_DICTATION_MINUTES,
             keep_bluetooth_mic_warm: false,
             dictation_mic: false,
             backup_microphone: false,

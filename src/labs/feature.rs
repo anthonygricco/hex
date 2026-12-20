@@ -321,6 +321,7 @@ define_features! {
     MeetingPause => labs(meeting_pause), "meeting-pause", Meetings, Everyone, MACOS, 20261218;
     MeetingImportCli => labs(meeting_import_cli), "meeting-import-cli", Meetings, Everyone, MACOS, 20261218;
     KeyboardShortcuts => labs(keyboard_shortcuts), "keyboard-shortcuts", Shortcuts, Dev, EVERY, 20261218;
+    LongDictation => labs(long_dictation), "long-dictation", Dictation, Everyone, EVERY, 20261220, extra: ["labs.long_dictation_minutes"];
 }
 
 impl Feature {

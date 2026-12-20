@@ -40,6 +40,7 @@ mod hungarian;
 mod labs;
 mod last_session;
 mod local_ocr;
+mod long_dictation;
 mod meet_app;
 mod meeting_audio_source;
 mod meeting_events;
@@ -421,6 +422,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         hide_unanswered_invites::TRANSLATIONS,
         translate_lab::TRANSLATIONS,
         local_ocr::TRANSLATIONS,
+        long_dictation::TRANSLATIONS,
     ];
     TABLES.iter().flat_map(|table| table.iter())
 }

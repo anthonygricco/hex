@@ -167,6 +167,10 @@ static UNLOAD_IDLE_MINUTES: AtomicU64 = AtomicU64::new(15);
 /// `Feature::KeepMicrophoneOpen` in [`BANK`]: 0 turns it off.
 static MICROPHONE_LINGER_SECONDS: AtomicU64 = AtomicU64::new(0);
 
+/// The raised dictation duration limit in minutes, paired with
+/// `Feature::LongDictation` in [`BANK`]: 0 uses the 30-minute default.
+static LONG_DICTATION_MINUTES: AtomicU64 = AtomicU64::new(0);
+
 /// Labs › HUD height's gap in points above the Dock, paired with
 /// `Feature::HudHeight` in [`BANK`].
 static HUD_BOTTOM_GAP: AtomicU64 = AtomicU64::new(HUD_BOTTOM_GAP_DEFAULT as u64);
@@ -270,6 +274,13 @@ fn linger_seconds(settings: &LabsSettings) -> u64 {
         .map_or(0, |window| window.as_secs())
 }
 
+/// The raised dictation duration limit in minutes; 0 when it's off.
+fn long_dictation_minutes(settings: &LabsSettings) -> u64 {
+    settings
+        .long_dictation_limit()
+        .map_or(0, |limit| limit.as_secs() / 60)
+}
+
 /// Records the trigger phrase matching reads; an invalid value never turns
 /// matching off.
 fn store_voice_prompt_phrase(phrase: &str) {
@@ -350,6 +361,7 @@ fn store_all(settings: &LabsSettings) {
     // sees the matching companion value.
     UNLOAD_IDLE_MINUTES.store(unload_idle_minutes(settings), Ordering::Release);
     MICROPHONE_LINGER_SECONDS.store(linger_seconds(settings), Ordering::Release);
+    LONG_DICTATION_MINUTES.store(long_dictation_minutes(settings), Ordering::Release);
     HUD_BOTTOM_GAP.store(hud_gap_points(settings), Ordering::Release);
     CAPS_LOCK_SLOW_BLINK.store(
         settings.caps_lock_light == CapsLockLight::SlowBlink && reaches(Feature::CapsLockDictation),
@@ -1239,6 +1251,29 @@ mod tests {
         labs.keep_microphone_open_seconds = 45;
         assert_eq!(labs.keep_microphone_open_for(), None);
         assert_eq!(linger_seconds(&labs), 0);
+    }
+
+    #[test]
+    fn long_dictation_alisons_its_limit_and_rejects_unknown_choices() {
+        let mut labs = LabsSettings::default();
+        assert_eq!(
+            labs.long_dictation_minutes,
+            LabsSettings::DEFAULT_LONG_DICTATION_MINUTES
+        );
+        assert_eq!(labs.long_dictation_limit(), None);
+        assert_eq!(long_dictation_minutes(&labs), 0);
+
+        labs.long_dictation = true;
+        labs.long_dictation_minutes = 90;
+        assert_eq!(
+            labs.long_dictation_limit(),
+            Some(std::time::Duration::from_secs(90 * 60))
+        );
+        assert_eq!(long_dictation_minutes(&labs), 90);
+
+        labs.long_dictation_minutes = 45;
+        assert_eq!(labs.long_dictation_limit(), None);
+        assert_eq!(long_dictation_minutes(&labs), 0);
     }
 
     #[test]

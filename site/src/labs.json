@@ -1382,6 +1382,19 @@
       ],
       "summary": "Adds hex meetings import, so scripts and Shortcuts can turn an audio file into a meeting, as Import audio… does.",
       "title": "Import audio from the command line"
+    },
+    {
+      "added": "2026-12-20",
+      "group": "dictation",
+      "groupTitle": "Dictation",
+      "id": "long-dictation",
+      "oses": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "summary": "Raise the 30-minute limit on a single dictation capture to 60, 90, or 120 minutes",
+      "title": "Longer dictations"
     }
   ]
 }

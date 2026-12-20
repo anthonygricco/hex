@@ -141,6 +141,7 @@ impl Feature {
             Self::WindowsProxySignIn => "Sign in to proxies with Windows",
             Self::LocalOcr => "Read text from screen",
             Self::KeyboardShortcuts => "Keyboard shortcuts",
+            Self::LongDictation => "Longer dictations",
         }
     }
 
@@ -535,6 +536,9 @@ impl Feature {
                 "Read text from the focused window screenshot with local OCR and add it as dictation context"
             }
             Self::KeyboardShortcuts => "List available shortcuts. Requires New settings window.",
+            Self::LongDictation => {
+                "Raise the 30-minute limit on a single dictation capture to 60, 90, or 120 minutes"
+            }
         }
     }
 }

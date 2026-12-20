@@ -205,6 +205,7 @@ pub(crate) const PARAKEET_SAMPLE_RATE: u32 = 16_000;
 /// Hard ceiling on one continuous dictation capture (30 minutes / ~115 MB at
 /// 16 kHz `f32`), so a hands-free capture left open cannot grow unboundedly.
 pub const MAX_RECORDING_DURATION: Duration = Duration::from_secs(30 * 60);
+#[cfg_attr(not(test), allow(dead_code))]
 pub const MAX_RECORDING_SAMPLES: usize = PARAKEET_SAMPLE_RATE as usize * 60 * 30;
 /// A capture whose loudest 30 ms window reaches this level is transcribed, or
 /// handed to the speech detector, because models hallucinate closing phrases
@@ -729,6 +730,9 @@ struct Recording {
     prewarm_sent: Option<std::time::Instant>,
     pub(super) limit_reached: bool,
     limit_notified: bool,
+    /// Hard duration ceiling for this capture, captured from
+    /// [`crate::labs::max_dictation_duration`] when recording starts.
+    max_duration: Duration,
     /// Whether this recording's stream should show the live text plate,
     /// decided once when the stream opens so toggling Labs › Live text
     /// mid-capture changes nothing.
@@ -803,6 +807,7 @@ impl Recording {
             prewarm_sent: None,
             limit_reached: false,
             limit_notified: false,
+            max_duration: crate::labs::max_dictation_duration(),
             show_live_text: false,
             voice: VoiceTrack::default(),
             live_text: None,
@@ -819,19 +824,24 @@ impl Recording {
         })
     }
 
+    fn max_recording_samples(&self) -> usize {
+        PARAKEET_SAMPLE_RATE as usize * self.max_duration.as_secs() as usize
+    }
+
     fn max_source_samples(&self) -> usize {
-        self.source_rate as usize * 60 * 30
+        self.source_rate as usize * self.max_duration.as_secs() as usize
     }
 
     fn push(&mut self, samples: &[f32]) -> usize {
         let max_source = self.max_source_samples();
+        let max_recording = self.max_recording_samples();
         let accepted = samples
             .len()
             .min(max_source.saturating_sub(self.source_samples));
         let mut samples = &samples[..accepted];
         self.source_samples += accepted;
         if let Some(resampler) = &mut self.resampler {
-            let max_buf = MAX_RECORDING_SAMPLES + resampler.output_delay();
+            let max_buf = max_recording + resampler.output_delay();
             while !samples.is_empty() {
                 let take = samples
                     .len()
@@ -846,11 +856,11 @@ impl Recording {
                 }
             }
         } else {
-            let room = MAX_RECORDING_SAMPLES.saturating_sub(self.samples.len());
+            let room = max_recording.saturating_sub(self.samples.len());
             self.samples
                 .extend_from_slice(&samples[..samples.len().min(room)]);
         }
-        if self.source_samples >= max_source || self.recorded_samples() >= MAX_RECORDING_SAMPLES {
+        if self.source_samples >= max_source || self.recorded_samples() >= max_recording {
             self.limit_reached = true;
         }
         accepted
@@ -982,10 +992,11 @@ impl Recording {
                 .source_samples
                 .saturating_sub(samples_for(post_release, self.source_rate));
         }
+        let max_recording = self.max_recording_samples();
         if let Some(resampler) = &mut self.resampler {
             let expected_samples = ((self.source_samples as u64 * u64::from(PARAKEET_SAMPLE_RATE)
                 / u64::from(self.source_rate)) as usize)
-                .min(MAX_RECORDING_SAMPLES);
+                .min(max_recording);
             if !self.input_buffer.is_empty() {
                 self.samples
                     .extend(resample_chunk(resampler, &self.input_buffer, true));
@@ -1001,7 +1012,7 @@ impl Recording {
             self.samples.truncate(expected_samples);
         } else {
             self.samples
-                .truncate(self.source_samples.min(MAX_RECORDING_SAMPLES));
+                .truncate(self.source_samples.min(max_recording));
         }
         self.samples
     }
@@ -1450,18 +1461,15 @@ impl DictationCapture {
         }
     }
 
-    /// Finishes the active recording cleanly once it reaches
-    /// [`MAX_RECORDING_SAMPLES`], returning the capped 30-minute clip.
+    /// Finishes the active recording cleanly once it reaches its duration
+    /// ceiling, returning the capped clip.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn finish_if_at_limit(&mut self) -> Option<DictationClip> {
         let ended_at = self
             .recording
             .as_ref()
             .filter(|r| r.limit_reached)
-            .map(|r| {
-                r.recorded_through
-                    .unwrap_or(r.started_at + MAX_RECORDING_DURATION)
-            })?;
+            .map(|r| r.recorded_through.unwrap_or(r.started_at + r.max_duration))?;
         match self.finish_with_tail(ended_at, Duration::ZERO) {
             Finish::Transcribe(clip) => Some(clip),
             Finish::Discard => None,
@@ -3147,5 +3155,37 @@ mod tests {
         assert!(!capture.is_recording());
         let samples = clip.into_transcription_samples();
         assert_eq!(samples.len(), MAX_RECORDING_SAMPLES);
+    }
+
+    #[test]
+    fn long_dictation_lab_raises_recording_cap_to_configured_minutes() {
+        let mut settings = crate::app_settings::LabsSettings::default();
+        settings.long_dictation = true;
+        settings.long_dictation_minutes = 60;
+        crate::labs::apply(&settings);
+
+        let mut capture = DictationCapture::new(16_000);
+        let origin = CaptureInstant::from_nanos(1_000_000_000);
+        capture.start_programmatic_at(origin);
+        let minute = vec![0.25_f32; 16_000 * 60];
+        for m in 1..=35u64 {
+            capture.ingest(&minute, origin + Duration::from_secs(m * 60));
+        }
+        assert!(
+            !capture.is_at_limit(),
+            "35 minutes stays under a 60-minute cap"
+        );
+        assert_eq!(capture.recorded_from(0).len(), 16_000 * 60 * 35);
+
+        for m in 36..=60u64 {
+            capture.ingest(&minute, origin + Duration::from_secs(m * 60));
+        }
+        assert!(capture.is_at_limit());
+        let clip = capture
+            .finish_if_at_limit()
+            .expect("auto-finishes cleanly at 60 minutes");
+        assert_eq!(clip.into_transcription_samples().len(), 16_000 * 60 * 60);
+
+        crate::labs::apply(&crate::app_settings::LabsSettings::default());
     }
 }

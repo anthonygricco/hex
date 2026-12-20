@@ -9,11 +9,11 @@ use super::{Kind, ShortcutRules, apply, get, keys};
 use crate::app_settings::{
     AppSettings, AppearanceTheme, CALENDAR_LEAD_MINUTES, CapsLockLight, ChineseScript,
     DictationStyle, ExportSize, HotkeyKey, HotkeySlot, IndicatorPosition,
-    KEEP_MICROPHONE_OPEN_SECONDS, MaxResolution, MeetingIndicatorCorner, MeetingPolicy,
-    MeetingRetention, MeetingSummaries, RecordingAudioBehavior, RecordingCodec, RecordingQuality,
-    SCREENSHOT_FRAME_RATES, SCREENSHOT_HISTORY_DAYS, SCREENSHOT_TIMER_SECONDS, ScreenshotCorner,
-    ScreenshotDestination, ScreenshotFormat, ScreenshotToolbar, TranscriptionDevice,
-    UNLOAD_IDLE_MINUTES, UpdateChannel,
+    KEEP_MICROPHONE_OPEN_SECONDS, LONG_DICTATION_MINUTES, MaxResolution, MeetingIndicatorCorner,
+    MeetingPolicy, MeetingRetention, MeetingSummaries, RecordingAudioBehavior, RecordingCodec,
+    RecordingQuality, SCREENSHOT_FRAME_RATES, SCREENSHOT_HISTORY_DAYS, SCREENSHOT_TIMER_SECONDS,
+    ScreenshotCorner, ScreenshotDestination, ScreenshotFormat, ScreenshotToolbar,
+    TranscriptionDevice, UNLOAD_IDLE_MINUTES, UpdateChannel,
 };
 
 fn test_rules() -> ShortcutRules {
@@ -188,6 +188,7 @@ fn every_number_choice_key_matches_its_backing_constant() {
             "screenshots.history_days" => SCREENSHOT_HISTORY_DAYS.to_vec(),
             "labs.unload_idle_minutes" => UNLOAD_IDLE_MINUTES.to_vec(),
             "labs.keep_microphone_open_seconds" => KEEP_MICROPHONE_OPEN_SECONDS.to_vec(),
+            "labs.long_dictation_minutes" => LONG_DICTATION_MINUTES.to_vec(),
             "meetings.calendar.lead_minutes" => CALENDAR_LEAD_MINUTES.map(u32::from).to_vec(),
             other => panic!(
                 "Kind::NumberChoice key `{other}` is missing from every_number_choice_key_matches_its_backing_constant"

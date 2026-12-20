@@ -1013,3 +1013,16 @@ pub fn microphone_linger() -> Option<std::time::Duration> {
         seconds => Some(std::time::Duration::from_secs(seconds)),
     }
 }
+
+/// Hard duration ceiling on one continuous dictation capture: 30 minutes by
+/// default ([`crate::dictation::MAX_RECORDING_DURATION`]), or 60, 90, or 120
+/// minutes while Labs › Longer dictations is on.
+pub fn max_dictation_duration() -> std::time::Duration {
+    if !feature_on(Feature::LongDictation) {
+        return crate::dictation::MAX_RECORDING_DURATION;
+    }
+    match LONG_DICTATION_MINUTES.load(Ordering::Acquire) {
+        0 => crate::dictation::MAX_RECORDING_DURATION,
+        minutes => std::time::Duration::from_secs(minutes * 60),
+    }
+}

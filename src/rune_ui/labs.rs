@@ -12,6 +12,7 @@ mod group;
 #[cfg(target_os = "macos")]
 mod hud_height;
 mod keys;
+mod long_dictation;
 #[cfg(hex_capture)]
 pub(super) mod recording;
 #[cfg(all(target_os = "macos", hex_capture))]
@@ -1036,6 +1037,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
     rows.push(row(Feature::ApiTimestamps, None));
     rows.push(row(Feature::SpeakersOnly, None));
     rows.push(row(Feature::KeepMicrophoneOpen, Some(&TIMER)));
+    rows.push(row(Feature::LongDictation, Some(&TIMER)));
     // macOS opens dictation's microphone through Apple's voice processing, so
     // Control Center's Mic Mode can offer Voice Isolation, and can keep a
     // Bluetooth dictation microphone warm across dictations.
@@ -1193,7 +1195,7 @@ fn flip(ui: &mut Ui, lab: Lab) {
     match feature {
         Feature::KeyboardModelSwitching => ui.open = None,
         // The card's duration menu closes when its lab does.
-        Feature::KeepMicrophoneOpen => ui.open = None,
+        Feature::KeepMicrophoneOpen | Feature::LongDictation => ui.open = None,
         // Its application picker closes with it.
         Feature::YoloMode => {
             if ui.modes.picker_target == super::modes::PickerTarget::YoloMode {
@@ -1270,6 +1272,7 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
                 )
                 .child(keep_microphone_open_for(ui, p, layer)),
         ),
+        Lab::Feature(Feature::LongDictation) => Some(long_dictation::body(ui, p, layer)),
         Lab::Feature(Feature::YoloMode) => Some(yolo_mode::body(ui, p, layer)),
         Lab::Feature(Feature::BackupMicrophone) => Some(backup_microphone::body(ui, p, layer)),
         Lab::Feature(Feature::CapsLockDictation) => Some(
